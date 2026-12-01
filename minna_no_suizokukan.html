@@ -9,7 +9,8 @@
 header{text-align:center;padding:18px 10px}h1{margin:0;font-size:28px}
 .controls{display:flex;justify-content:center;gap:10px;flex-wrap:wrap;margin:10px}
 button,.file-label{border:none;border-radius:12px;padding:12px 18px;font-size:16px;background:#1677a8;color:white;cursor:pointer}
-.file-label{display:inline-block}input[type=file]{display:none}
+button:disabled{opacity:.45;cursor:default}
+button:disabled{opacity:.4;cursor:default}.file-label{display:inline-block}input[type=file]{display:none}
 #status{text-align:center;margin:8px;color:#567}
 #tank{position:relative;width:min(95vw,1000px);aspect-ratio:16/9;margin:auto;overflow:hidden;background:linear-gradient(to bottom,#dff8ff 0%,#a8dfef 55%,#62b7ca 100%);border:5px solid white;border-radius:20px;box-shadow:0 4px 15px rgba(0,0,0,.15)}
 .seaweed{position:absolute;bottom:0;width:35px;height:130px;border-radius:50% 50% 0 0;background:#4c9a70;opacity:.55}.seaweed:nth-child(1){left:8%;height:130px}.seaweed:nth-child(2){left:14%;height:90px}.seaweed:nth-child(3){right:12%;height:120px}.seaweed:nth-child(4){right:18%;height:75px}
@@ -26,6 +27,8 @@ button,.file-label{border:none;border-radius:12px;padding:12px 18px;font-size:16
 <header><h1>🐟 みんなの水族館</h1></header>
 <div class="controls">
 <label class="file-label">🐠 魚を追加<input id="fileInput" type="file" accept="image/*"></label>
+<button id="undoButton" disabled>直前の魚を削除</button>
+<button id="undoButton" disabled>直前の魚を削除</button>
 <button id="clearButton">水槽を空にする</button>
 </div>
 <div id="status">生徒が色を塗った魚を追加してみよう</div>
@@ -37,7 +40,15 @@ button,.file-label{border:none;border-radius:12px;padding:12px 18px;font-size:16
 <div id="processing"><div class="processing-box"><div style="font-size:40px;">🐟</div><div>魚を切り抜いています…</div></div></div>
 <script>
 const fileInput=document.getElementById("fileInput"),clearButton=document.getElementById("clearButton"),fishLayer=document.getElementById("fishLayer"),tank=document.getElementById("tank"),status=document.getElementById("status"),emptyMessage=document.getElementById("emptyMessage"),processing=document.getElementById("processing"),bubbles=document.getElementById("bubbles");
+const undoButton=document.getElementById("undoButton");
 let fishes=[];
+function updateUndoButton(){undoButton.disabled=fishes.length===0}
+undoButton.addEventListener("click",()=>{
+ const fish=fishes.pop();if(!fish)return;
+ fish.element.remove();updateUndoButton();
+ emptyMessage.style.display=fishes.length?"none":"flex";
+ status.textContent=fishes.length?fishes.length+"匹の魚が泳いでいます｜直前の魚を削除しました":"生徒が色を塗った魚を追加してみよう";
+});
 for(let i=0;i<12;i++){const b=document.createElement("div");b.className="bubble";b.style.left=(5+Math.random()*90)+"%";b.style.bottom=(5+Math.random()*20)+"%";b.style.animationDelay=(-Math.random()*7)+"s";b.style.animationDuration=(5+Math.random()*4)+"s";bubbles.appendChild(b)}
 function loadImage(file){return new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>{const img=new Image();img.onload=()=>resolve(img);img.onerror=reject;img.src=reader.result};reader.onerror=reject;reader.readAsDataURL(file)})}
 function resizeImage(img,maxSize=900){const scale=Math.min(1,maxSize/Math.max(img.naturalWidth,img.naturalHeight));const canvas=document.createElement("canvas");canvas.width=Math.round(img.naturalWidth*scale);canvas.height=Math.round(img.naturalHeight*scale);canvas.getContext("2d").drawImage(img,0,0,canvas.width,canvas.height);return canvas}
@@ -85,11 +96,11 @@ async function addFish(file){
  processing.style.display='flex';status.textContent='魚の輪郭を認識しています…';
  try{
   const img=await loadImage(file),canvas=resizeImage(img),fishImage=document.createElement('img');fishImage.className='fish';fishImage.src=removeOutside(canvas);fishImage.alt='生徒が色を塗った魚';await fishImage.decode();
-  fishLayer.appendChild(fishImage);const fish=makeFish(fishImage);fishes.push(fish);emptyMessage.style.display='none';splash();status.textContent=fishes.length+'匹の魚が泳いでいます｜いま入った魚：'+fish.style.name;
+  fishLayer.appendChild(fishImage);const fish=makeFish(fishImage);fishes.push(fish);updateUndoButton();emptyMessage.style.display='none';splash();status.textContent=fishes.length+'匹の魚が泳いでいます｜いま入った魚：'+fish.style.name;
  }catch(error){console.error(error);status.textContent='写真の処理に失敗しました。'}finally{processing.style.display='none'}
 }
 fileInput.addEventListener('change',event=>{startAudio();const file=event.target.files[0];if(!file)return;addFish(file);fileInput.value=''});
-clearButton.addEventListener('click',()=>{fishes.forEach(f=>f.element.remove());fishes=[];styleBag=[];emptyMessage.style.display='flex';status.textContent='生徒が色を塗った魚を追加してみよう'});
+clearButton.addEventListener('click',()=>{fishes.forEach(f=>f.element.remove());fishes=[];updateUndoButton();styleBag=[];emptyMessage.style.display='flex';status.textContent='生徒が色を塗った魚を追加してみよう'});
 let previousTime=performance.now();
 function stepFish(f,dt,width,height,time){
  const maxX=Math.max(0,width-120),maxY=Math.max(0,height-90);f.age=(f.age||0)+dt;f.phase+=dt*3;
